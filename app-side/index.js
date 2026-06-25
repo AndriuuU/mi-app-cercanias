@@ -1,56 +1,51 @@
-import { BaseSideService } from "@zeppos/zml/base-side";
+import { MessageBuilder } from "@zeppos/zml/base";
+import { getPackageInfo } from "@zos/app";
 
-async function fetchData(res) {
+const { appId } = getPackageInfo();
+
+const messageBuilder = new MessageBuilder({
+  appId,
+});
+
+const API_URL = "https://tu-api.com/horarios";
+
+messageBuilder.listen(() => {});
+
+messageBuilder.on("GET_HORARIOS", async ({ params }, callback) => {
   try {
-    // Requesting network data using the fetch API
-    // The sample program is for simulation only and does not request real network data, so it is commented here
-    // Example of a GET method request
-    // const { body: { data = {} } = {} } = await fetch({
-    //   url: 'https://xxx.com/api/xxx',
-    //   method: 'GET'
-    // })
-    // Example of a POST method request
-    // const { body: { data = {} } = {} } = await fetch({
-    //   url: 'https://xxx.com/api/xxx',
-    //   method: 'POST',
-    //   headers: {
-    //     'Content-Type': 'application/json'
-    //   },
-    //   body: JSON.stringify({
-    //     text: 'Hello Zepp OS'
-    //   })
-    // })
+    const response = await fetch(API_URL, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+    });
 
-    // A network request is simulated here, Reference documentation: https://jsonplaceholder.typicode.com/
-    const response = await fetch({
-      url: 'https://jsonplaceholder.typicode.com/todos/1',
-      method: 'GET'
-    })
-    const resBody = typeof response.body === 'string' ? JSON.parse(response.body) : response.body
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
 
-    res(null, {
-      result: resBody,
+    const data = await response.json();
+
+    callback({
+      success: true,
+      data,
     });
   } catch (error) {
-    res(null, {
-      result: "ERROR",
+    callback({
+      success: false,
+      error: error?.message || "Unknown error",
     });
   }
-};
+});
 
-AppSideService(
-  BaseSideService({
-    onInit() {},
+AppSideService({
+  onInit() {
+    console.log("App Side Service started");
+  },
 
-    onRequest(req, res) {
-      console.log("=====>,", req.method);
-      if (req.method === "GET_DATA") {
-        fetchData(res);
-      }
-    },
+  onRun() {},
 
-    onRun() {},
-
-    onDestroy() {},
-  })
-);
+  onDestroy() {
+    console.log("App Side Service destroyed");
+  },
+});

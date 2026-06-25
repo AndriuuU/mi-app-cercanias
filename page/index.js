@@ -1,45 +1,62 @@
+import { createPage } from "@zeppos/zml";
 import * as hmUI from "@zos/ui";
-import { log as Logger } from "@zos/utils";
-import { BasePage } from "@zeppos/zml/base-page";
-import {
-  FETCH_BUTTON,
-  FETCH_RESULT_TEXT,
-} from "zosLoader:./index.[pf].layout.js";
 
-const logger = Logger.getLogger("fetch_api");
+const PREFIX = "746M6WW";
+const SUFFIX = "bb1269a4bad9b6a3";
 
-let textWidget;
-Page(
-  BasePage({
-    state: {},
-    build() {
-      hmUI.createWidget(hmUI.widget.BUTTON, {
-        ...FETCH_BUTTON,
-        click_func: (button_widget) => {
-          logger.log("click button");
-          this.fetchData();
-        },
-      });
-    },
-    fetchData() {
-      this.request({
-        method: "GET_DATA",
-      })
-        .then((data) => {
-          logger.log("receive data");
-          const { result = {} } = data;
-          const text = JSON.stringify(result);
+function formatTimestamp(date) {
+  const pad = (num, len = 2) => String(num).padStart(len, "0");
 
-          if (!textWidget) {
-            textWidget = hmUI.createWidget(hmUI.widget.TEXT, {
-              ...FETCH_RESULT_TEXT,
-              text,
-            });
-          } else {
-            textWidget.setProperty(hmUI.prop.TEXT, text);
-          }
-        })
-        .catch((res) => {});
-    },
-  })
-);
+  return (
+    `${date.getFullYear()}-` +
+    `${pad(date.getMonth() + 1)}-` +
+    `${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:` +
+    `${pad(date.getMinutes())}:` +
+    `${pad(date.getSeconds())}.` +
+    `${pad(date.getMilliseconds(), 3)}`
+  );
+}
+
+function buildQrContent() {
+  return `${PREFIX}${formatTimestamp(new Date())}${SUFFIX}`;
+}
+
+createPage({
+  state: {
+    qrWidget: null,
+    timerId: null,
+  },
+
+  build() {
+    this.state.qrWidget = hmUI.createWidget(hmUI.widget.QRCODE, {
+      x: 20,
+      y: 120,
+      w: 440,
+      h: 440,
+      content: buildQrContent(),
+    });
+
+    const updateQr = () => {
+      if (!this.state.qrWidget) return;
+
+      this.state.qrWidget.setProperty(
+        hmUI.prop.MORE,
+        {
+          content: buildQrContent(),
+        }
+      );
+    };
+
+    updateQr();
+
+    this.state.timerId = setInterval(updateQr, 1000);
+  },
+
+  onDestroy() {
+    if (this.state.timerId) {
+      clearInterval(this.state.timerId);
+      this.state.timerId = null;
+    }
+  },
+});
